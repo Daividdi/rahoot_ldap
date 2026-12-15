@@ -42,6 +42,7 @@ interface HallOfFameEntry {
 }
 
 interface LeaderboardsBundle {
+  lastWeek?: { iso: string; label: string; top: LeaderRow[] }
   week: { iso: string; label: string; top: LeaderRow[] }
   month: { iso: string; label: string; top: LeaderRow[] }
   weeklyHof: HallOfFameEntry[]
@@ -188,7 +189,7 @@ export default function RankingPage() {
   const { socket, isConnected, connect } = useSocket()
   const [data, setData] = useState<LeaderboardsBundle | null>(null)
   const [error, setError] = useState<string>("")
-  const [tab, setTab] = useState<"week" | "month">("week")
+  const [tab, setTab] = useState<"lastWeek" | "week" | "month">("lastWeek")
 
   useEffect(() => {
     if (!isConnected) connect()
@@ -213,6 +214,7 @@ export default function RankingPage() {
 
   const active = useMemo(() => {
     if (!data) return null
+    if (tab === "lastWeek") return data.lastWeek ?? data.week
     return tab === "week" ? data.week : data.month
   }, [data, tab])
 
@@ -223,7 +225,7 @@ export default function RankingPage() {
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight">Ranking</h1>
             <p className="text-sm text-white/60">
-              The weekly ranking shows the current week (updates after each match). Only Classic mode matches count — Solo earns XP but not ranking.
+              Last week is the official weekly result. This week shows the live standings, updated after each match. Only Classic mode matches count — Solo earns XP but not ranking.
             </p>
           </div>
           <Button onClick={() => router.push("/")}>Back</Button>
@@ -241,6 +243,17 @@ export default function RankingPage() {
           <>
             <div className="flex gap-2">
               <button
+                onClick={() => setTab("lastWeek")}
+                className={clsx(
+                  "flex-1 rounded-2xl px-4 py-3 text-sm font-semibold transition",
+                  tab === "lastWeek"
+                    ? "bg-white text-indigo-900 shadow-lg"
+                    : "bg-white/10 text-white/80 hover:bg-white/20"
+                )}
+              >
+                🏆 Last week · {data.lastWeek?.label ?? ""}
+              </button>
+              <button
                 onClick={() => setTab("week")}
                 className={clsx(
                   "flex-1 rounded-2xl px-4 py-3 text-sm font-semibold transition",
@@ -249,7 +262,7 @@ export default function RankingPage() {
                     : "bg-white/10 text-white/80 hover:bg-white/20"
                 )}
               >
-                Week · {data.week.label}
+                <span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-[#22c55e] align-middle" />This week · live
               </button>
               <button
                 onClick={() => setTab("month")}
@@ -272,7 +285,7 @@ export default function RankingPage() {
               </div>
               <LeaderTable
                 rows={active?.top ?? []}
-                period={tab === "week" ? "last week" : "this month"}
+                period={tab === "lastWeek" ? "last week" : tab === "week" ? "this week" : "this month"}
               />
             </div>
 

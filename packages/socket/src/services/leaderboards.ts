@@ -41,8 +41,17 @@ function currentMonthIso(): string {
  * Monday morning, so the display locks to the finished week until the next Monday.
  */
 function lastWeekIso(): string {
+  // Quiz weeks run Monday to Saturday: on Sunday the week that just ended is
+  // already "last week".
   const d = new Date()
-  d.setDate(d.getDate() - 7)
+  d.setDate(d.getDate() - (d.getDay() === 0 ? 0 : 7))
+  return getISOWeek(d)
+}
+
+/** Week shown as "this week": on Sunday it is the week starting tomorrow. */
+function shownWeekIso(): string {
+  const d = new Date()
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1)
   return getISOWeek(d)
 }
 
@@ -256,7 +265,21 @@ function formatMonth(iso: string): string {
   return `${months[mi] ?? m}/${y}`
 }
 
+/** "07 Dec – 13 Dec" for an ISO week such as 2026-W50. */
+function weekRangeLabel(iso: string): string {
+  const m = /^(\d{4})-W(\d{2})$/.exec(iso)
+  if (!m) return iso
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4))
+  const monday = new Date(jan4)
+  monday.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (Number(m[2]) - 1) * 7)
+  const sunday = new Date(monday)
+  sunday.setUTCDate(monday.getUTCDate() + 5) // quiz week ends on Saturday
+  const f = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" })
+  return `${f(monday)} – ${f(sunday)}`
+}
+
 export interface LeaderboardsBundle {
+  lastWeek: { iso: string; label: string; top: LeaderRow[] }
   week: { iso: string; label: string; top: LeaderRow[] }
   month: { iso: string; label: string; top: LeaderRow[] }
   weeklyHof: HallOfFameEntry[]
@@ -268,12 +291,19 @@ export function getAllLeaderboards(): LeaderboardsBundle {
   // only at server start, so a week that ended without a restart never reached
   // the Weekly Hall of Fame and "last week" showed the week before it.
   try { snapshotClosedWeeks() } catch (e) { console.error("[leaderboards] snapshot failed:", e) }
-  const wk = currentWeekIso()
+  const wk = shownWeekIso()
+  const lw = lastWeekIso()
   const mo = currentMonthIso()
   return {
+    // The closed week is the official result; the current week is progress.
+    lastWeek: {
+      iso: lw,
+      label: weekRangeLabel(lw),
+      top: periodLeaderboard("week_iso", lw, 10, "games"),
+    },
     week: {
       iso: wk,
-      label: wk.replace(/^(\d{4})-W(\d+)$/, "Week $2 / $1"),
+      label: weekRangeLabel(wk),
       top: periodLeaderboard("week_iso", wk, 10, "games"),
     },
     month: {
