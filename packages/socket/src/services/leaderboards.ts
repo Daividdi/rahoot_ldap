@@ -264,6 +264,10 @@ export interface LeaderboardsBundle {
 }
 
 export function getAllLeaderboards(): LeaderboardsBundle {
+  // Freeze any week that closed since the last call. Snapshotting used to run
+  // only at server start, so a week that ended without a restart never reached
+  // the Weekly Hall of Fame and "last week" showed the week before it.
+  try { snapshotClosedWeeks() } catch (e) { console.error("[leaderboards] snapshot failed:", e) }
   const wk = currentWeekIso()
   const mo = currentMonthIso()
   return {
